@@ -14,6 +14,7 @@ struct Browser: Identifiable {
 @MainActor
 final class BrowserStore: ObservableObject {
     static let routerID = "com.ditsuke.BrowserRouter"
+    private static let webSchemes = ["http", "https"]
     @Published var browsers: [Browser] = []
     @Published var settings = RoutingSettings() { didSet { if loaded { save() } } }
     var config: Configuration {
@@ -68,12 +69,14 @@ final class BrowserStore: ObservableObject {
     }
 
     func refreshDefaultStatus() {
-        let currentApp = Bundle.main.bundleURL.resolvingSymlinksInPath().standardizedFileURL.path
-        isDefault = ["http", "https"].allSatisfy {
-            guard let app = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "\($0)://example.com")!),
-                  Bundle(url: app)?.bundleIdentifier == Self.routerID else { return false }
-            return app.resolvingSymlinksInPath().standardizedFileURL.path == currentApp
-        }
+        let appURL = Bundle.main.bundleURL.resolvingSymlinksInPath().standardizedFileURL
+        isDefault = Self.webSchemes.allSatisfy { isDefaultHandler(for: $0, at: appURL) }
+    }
+
+    private func isDefaultHandler(for scheme: String, at appURL: URL) -> Bool {
+        guard let handler = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "\(scheme)://example.com")!),
+              Bundle(url: handler)?.bundleIdentifier == Self.routerID else { return false }
+        return handler.resolvingSymlinksInPath().standardizedFileURL.path == appURL.path
     }
 
     private func save() {
@@ -90,24 +93,25 @@ final class BrowserStore: ObservableObject {
         guard !isSettingDefault else { return }
         error = nil
         isSettingDefault = true
-        let appURL = Bundle.main.bundleURL.resolvingSymlinksInPath()
+        let appURL = Bundle.main.bundleURL.resolvingSymlinksInPath().standardizedFileURL
         Task { @MainActor in
             defer {
                 isSettingDefault = false
                 refresh()
             }
-            for scheme in ["http", "https"] {
+            for scheme in Self.webSchemes {
+                // A browser change can update both schemes after one consent prompt.
+                guard !isDefaultHandler(for: scheme, at: appURL) else { continue }
                 do {
-                    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                        NSWorkspace.shared.setDefaultApplication(at: appURL, toOpenURLsWithScheme: scheme) { error in
-                            if let error { continuation.resume(throwing: error) }
-                            else { continuation.resume() }
-                        }
-                    }
+                    try await NSWorkspace.shared.setDefaultApplication(at: appURL, toOpenURLsWithScheme: scheme)
                 } catch {
+                    guard !isDefaultHandler(for: scheme, at: appURL) else { continue }
                     report(error, operation: "Could not set \(appURL.path) as the default for \(scheme)")
                     return
                 }
+            }
+            if let scheme = Self.webSchemes.first(where: { !isDefaultHandler(for: $0, at: appURL) }) {
+                error = "macOS is still using a different app for \(scheme.uppercased()) links."
             }
         }
     }
