@@ -1,4 +1,6 @@
-{ lib, stdenv, swift, swiftpm, makeWrapper, rcodesign, open-apple-macros }:
+{ lib, stdenv, swift, swiftpm, makeWrapper, rcodesign, open-apple-macros
+, sourceRevision ? "", sourceTimestamp ? 0
+}:
 
 stdenv.mkDerivation {
   pname = "browser-router";
@@ -11,6 +13,7 @@ stdenv.mkDerivation {
       ../Sources
       ../Tests
       ../scripts/Info.plist
+      ../scripts/stamp-version.sh
     ];
   };
 
@@ -40,6 +43,8 @@ stdenv.mkDerivation {
     mkdir -p "$app/Contents/MacOS" "$out/bin"
     cp "$(swiftpmBinPath)/BrowserRouter" "$app/Contents/MacOS/BrowserRouter"
     cp scripts/Info.plist "$app/Contents/Info.plist"
+    bash scripts/stamp-version.sh "$app/Contents/Info.plist" \
+      ${lib.escapeShellArg (toString sourceTimestamp)} ${lib.escapeShellArg sourceRevision}
     makeWrapper /usr/bin/open "$out/bin/browser-router" \
       --add-flags "\"$app\""
     runHook postInstall

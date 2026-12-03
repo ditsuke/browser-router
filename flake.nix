@@ -9,7 +9,10 @@
       forAllSystems = nixpkgs.lib.genAttrs systems;
       packageFor = system:
         let pkgs = nixpkgs.legacyPackages.${system};
-        in pkgs.callPackage ./nix/package.nix { };
+        in pkgs.callPackage ./nix/package.nix {
+          sourceRevision = self.rev or (self.dirtyRev or "");
+          sourceTimestamp = if self ? rev || self ? dirtyRev then self.lastModified or 0 else 0;
+        };
     in {
       packages = forAllSystems (system: {
         default = self.packages.${system}.browser-router;

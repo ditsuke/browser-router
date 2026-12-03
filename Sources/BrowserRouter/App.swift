@@ -142,6 +142,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         // editing shortcuts available through AppKit's responder chain.
         let menu = NSMenu()
         let application = NSMenu()
+        application.addItem(withTitle: "About Browser Router", action: #selector(showAbout), keyEquivalent: "").target = self
+        application.addItem(.separator())
         application.addItem(withTitle: "Browser Router Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
         application.addItem(withTitle: "Quit Browser Router", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
         let appItem = NSMenuItem()
@@ -169,6 +171,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc func closeSettings(_ sender: Any?) {
         guard let window, window.isVisible, window.attachedSheet == nil else { return }
         window.performClose(sender)
+    }
+
+    @objc private func showAbout() {
+        var options: [NSApplication.AboutPanelOptionKey: Any] = [:]
+        if let revision = Bundle.main.object(forInfoDictionaryKey: "BrowserRouterRevision") as? String {
+            options[.credits] = NSAttributedString(string: "Commit \(revision)")
+        }
+        NSApp.orderFrontStandardAboutPanel(options: options)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     private func forwardToPrimary(at app: URL) {
@@ -231,6 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             if action == .openTestURL { item.toolTip = "Return opens the URL when the test field is focused." }
         }
         menu.addItem(.separator())
+        menu.addItem(withTitle: "About Browser Router", action: #selector(showAbout), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Browser Router Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
         let close = menu.addItem(withTitle: "Close Settings Window", action: #selector(closeSettings(_:)), keyEquivalent: "w")
         close.target = self

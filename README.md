@@ -13,6 +13,8 @@ open "dist/Browser Router.app"
 
 For regular use, put the app in `/Applications` and choose **Make default browser**.
 
+Choose **About Browser Router** from the menu bar to see the version, build number, and Git revision. Builds with a commit timestamp use it at minute precision, so commits made in the same minute share a build number.
+
 ## Nix
 
 Apple Silicon Macs:
